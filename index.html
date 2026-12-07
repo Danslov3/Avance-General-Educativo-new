@@ -363,7 +363,7 @@ function unitQuestions(id,i){
  ['Elegir la fuente que confirme mi opinión.','Aceptar la primera respuesta encontrada.','Ignorar la fecha de publicación.'],
  ['Recordar el título sin poder explicarlo.','Completar la actividad sin revisar.','Copiar el ejemplo de otra persona.']
  ];
- return stems.map((q,n)=>({q,opts:[correct[n],...distractors[n]],ans:0,explain:correct[n]}));
+ return stems.map((q,n)=>{const opts=[correct[n],...distractors[n]],shift=(n*3)%4,rotated=opts.slice(shift).concat(opts.slice(0,shift));return {q,opts:rotated,ans:rotated.indexOf(correct[n]),explain:correct[n]};});
 }
 function showLesson(id,i){
  const d=syllabus[id],topic=d.topics[i],video=d.video[i],links=d.resource,lesson=unitContent(id,i);
