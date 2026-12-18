@@ -52,7 +52,11 @@
 <footer class="footer"><b>Avance General Educativo EVA</b><span>Entorno Virtual de Aprendizaje · Versión de avance 0.1</span></footer>
 </main></div>
 <div id="modalRoot"></div>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script>
+const SUPABASE_URL="https://jtoxgcknayznmngykcmq.supabase.co";
+const SUPABASE_PUBLISHABLE_KEY="sb_publishable_0--J8v41GtBEZhrKXIcZdA_G2lDQAQX";
+const sbClient=window.supabase.createClient(SUPABASE_URL,SUPABASE_PUBLISHABLE_KEY);
 const courses=[
 ["programacion","Programación y desarrollo de software","Tecnología","⌘","Lógica, algoritmos y construcción de soluciones con código.","Inicial"],
 ["web","Diseño y desarrollo web","Tecnología","▣","Diseño de experiencias accesibles y desarrollo de sitios web.","Inicial"],
@@ -272,7 +276,40 @@ document.getElementById("quizForm").innerHTML=questions.map((q,i)=>'<div class="
 document.getElementById("gradeQuiz").onclick=()=>{let score=0,all=true;questions.forEach((q,i)=>{let a=document.querySelector('input[name="q'+i+'"]:checked');if(!a)all=false;else if(+a.value===q[2])score++});document.getElementById("gradeResult").innerHTML=all?'<div class="grade">Resultado: '+score*2+'/10 · '+(score>=4?"Buen trabajo.":"Sigue practicando y vuelve a intentarlo.")+'</div>':'<div class="notice">Responde todas las preguntas antes de calificar.</div>'};
 document.getElementById("certForm").onsubmit=e=>{e.preventDefault();let name=document.getElementById("certName").value.trim(),id=document.getElementById("certCourse").value,c=courses.find(x=>x[0]===id);if(!name){alert("Escribe tu nombre.");return}if(!completed.includes(id)){alert("Completa las tres unidades de esta asignatura para habilitar el certificado de demostración.");return}document.getElementById("certPreview").innerHTML='<div class="diploma-preview"><div class="kicker">AULANOVA EVA</div><h2>CERTIFICADO DE FINALIZACIÓN</h2><p>Se otorga a</p><h2>'+name.replace(/[<>&"]/g,"")+'</h2><p>Por completar la asignatura</p><b>'+c[1]+'</b><p>'+new Date().toLocaleDateString("es-EC")+'</p><button class="primary" onclick="window.print()">Imprimir / Guardar PDF</button></div>'};
 document.querySelectorAll("[data-page]").forEach(b=>b.addEventListener("click",()=>showPage(b.dataset.page)));document.getElementById("search").addEventListener("input",filterCourses);document.getElementById("category").addEventListener("change",filterCourses);document.getElementById("allCourses").addEventListener("click",e=>{let el=e.target.closest(".course");if(el)openCourse(el.dataset.id)});document.getElementById("homeCourses").addEventListener("click",e=>{let el=e.target.closest(".course");if(el)openCourse(el.dataset.id)});document.querySelectorAll(".rolecard").forEach(el=>el.onclick=()=>document.getElementById("roleNotice").innerHTML='<div class="notice"><b>Perfil '+el.dataset.role+':</b> módulo de demostración. Los permisos y accesos reales se activarán al conectar autenticación y base de datos.</div>');
-function authModal(){document.getElementById("modalRoot").innerHTML='<div class="modalbg" onclick="if(event.target===this)closeModal()"><div class="modal"><button class="close" onclick="closeModal()">×</button><div class="kicker">ACCESO AL CAMPUS</div><h2>Bienvenido a Avance General Educativo</h2><p class="muted">Esta versión todavía no autentica usuarios. El esquema de base de datos y los pasos de conexión están documentados en el repositorio.</p><form class="form" onsubmit="event.preventDefault();document.getElementById(\'authMsg\').innerHTML=\'<div class=notice>Acceso de muestra: la autenticación real requiere conectar Supabase y configurar sus claves públicas. No introduzcas contraseñas reales en esta versión.</div>\'"><label>Correo electrónico<input type="email" placeholder="correo@ejemplo.com" required></label><label>Contraseña<input type="password" placeholder="••••••••" required></label><button class="primary">Continuar</button></form><div id="authMsg"></div></div></div>'}
+function closeModal(){document.getElementById("modalRoot").innerHTML=""}
+function authModal(mode="login"){
+ const isSignup=mode==="signup";
+ document.getElementById("modalRoot").innerHTML='<div class="modalbg" onclick="if(event.target===this)closeModal()"><div class="modal"><button class="close" onclick="closeModal()">×</button><div class="kicker">ACCESO AL CAMPUS</div><h2>'+(isSignup?'Crear cuenta':'Bienvenido de nuevo')+'</h2><p class="muted">Regístrate como estudiante. Los perfiles nuevos reciben el rol estudiante automáticamente.</p><form class="form" id="authForm">'+(isSignup?'<label>Nombre completo<input id="authName" autocomplete="name" required></label>':'')+'<label>Correo electrónico<input id="authEmail" type="email" autocomplete="email" required></label><label>Contraseña<input id="authPassword" type="password" minlength="6" autocomplete="'+(isSignup?'new-password':'current-password')+'" required></label><button class="primary" type="submit">'+(isSignup?'Registrarme':'Ingresar')+'</button></form><button class="textbtn" onclick="authModal(\''+(isSignup?'login':'signup')+'\')">'+(isSignup?'Ya tengo una cuenta':'Crear una cuenta')+'</button><button class="textbtn" onclick="resetPassword()">Olvidé mi contraseña</button><div id="authMsg" class="notice" style="display:none"></div></div></div>';
+ document.getElementById("authForm").addEventListener("submit",submitAuth);
+}
+async function submitAuth(e){
+ e.preventDefault();
+ const email=document.getElementById("authEmail").value.trim();
+ const password=document.getElementById("authPassword").value;
+ const isSignup=!!document.getElementById("authName");
+ const msg=document.getElementById("authMsg");msg.style.display="block";msg.textContent="Procesando...";
+ let result;
+ if(isSignup){const display_name=document.getElementById("authName").value.trim();result=await sbClient.auth.signUp({email,password,options:{data:{display_name}}});}
+ else {result=await sbClient.auth.signInWithPassword({email,password});}
+ if(result.error){msg.textContent="No se pudo completar: "+result.error.message;return;}
+ if(isSignup&&!result.data.session){msg.textContent="Cuenta creada. Revisa tu correo para confirmar el registro y luego inicia sesión.";}
+ else {msg.textContent="¡Sesión iniciada correctamente!";setTimeout(closeModal,900);updateAuthButton(result.data.user);}
+}
+async function resetPassword(){
+ const email=document.getElementById("authEmail")?.value.trim();
+ const msg=document.getElementById("authMsg");msg.style.display="block";
+ if(!email){msg.textContent="Escribe primero tu correo electrónico.";return;}
+ const {error}=await sbClient.auth.resetPasswordForEmail(email,{redirectTo:location.origin});
+ msg.textContent=error?"No se pudo enviar el enlace: "+error.message:"Si el correo está registrado, recibirás instrucciones para restablecer tu contraseña.";
+}
+function updateAuthButton(user){
+ const b=document.getElementById("openAuth");
+ if(b)b.textContent=user?"Mi cuenta / Salir":"Ingresar / Registrarme";
+}
+sbClient.auth.getSession().then(({data})=>updateAuthButton(data.session?.user||null));
+sbClient.auth.onAuthStateChange((_event,session)=>updateAuthButton(session?.user||null));
+document.getElementById("openAuth").onclick=async()=>{const {data}=await sbClient.auth.getSession();if(data.session){if(confirm("¿Deseas cerrar sesión?")){await sbClient.auth.signOut();updateAuthButton(null);}}else authModal("login");};
+document.getElementById("signupHero").onclick=()=>authModal("signup");
 document.getElementById("openAuth").onclick=authModal;document.getElementById("signupHero").onclick=authModal;
 render();
 
