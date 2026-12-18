@@ -133,8 +133,10 @@ as $$ select role from public.profiles where id = auth.uid() $$;
 
 create policy "profiles read self or admin" on public.profiles for select to authenticated
 using (id = auth.uid() or public.current_role() = 'administrador');
-create policy "profiles update self" on public.profiles for update to authenticated
-using (id = auth.uid()) with check (id = auth.uid());
+-- Los perfiles no pueden cambiar su propio rol desde el cliente. Las modificaciones
+-- de roles deben hacerse desde un entorno administrativo confiable.
+create policy "profiles read self or admin" on public.profiles for select to authenticated
+using (id = auth.uid() or public.current_role() = 'administrador');
 create policy "courses published read" on public.courses for select to anon, authenticated
 using (published or public.current_role() in ('docente','administrador'));
 create policy "course managers write" on public.courses for all to authenticated
@@ -149,8 +151,10 @@ create policy "enrollment own read" on public.enrollments for select to authenti
 using (student_id = auth.uid() or public.current_role() in ('docente','administrador'));
 create policy "student enroll self" on public.enrollments for insert to authenticated
 with check (student_id = auth.uid() and public.current_role() = 'estudiante');
-create policy "questions visible to enrolled learners" on public.questions for select to authenticated
-using (exists (select 1 from public.modules m join public.enrollments e on e.course_id=m.course_id where m.id=module_id and e.student_id=auth.uid()) or public.current_role() in ('docente','administrador'));
+-- No exponer answer_index al navegador del estudiante. La corrección debe realizarse
+-- mediante una función/Edge Function confiable que devuelva solo la puntuación y feedback.
+create policy "question staff read" on public.questions for select to authenticated
+using (public.current_role() in ('docente','administrador'));
 create policy "question managers write" on public.questions for all to authenticated
 using (public.current_role() in ('docente','administrador'))
 with check (public.current_role() in ('docente','administrador'));
