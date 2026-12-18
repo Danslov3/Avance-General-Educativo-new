@@ -135,8 +135,6 @@ create policy "profiles read self or admin" on public.profiles for select to aut
 using (id = auth.uid() or public.current_role() = 'administrador');
 -- Los perfiles no pueden cambiar su propio rol desde el cliente. Las modificaciones
 -- de roles deben hacerse desde un entorno administrativo confiable.
-create policy "profiles read self or admin" on public.profiles for select to authenticated
-using (id = auth.uid() or public.current_role() = 'administrador');
 create policy "courses published read" on public.courses for select to anon, authenticated
 using (published or public.current_role() in ('docente','administrador'));
 create policy "course managers write" on public.courses for all to authenticated
